@@ -1,7 +1,7 @@
 /* pacprint-html2pdf [-l] URL OUTPUT.pdf: a web page as a PDF, laid out as its print style sheet says, on A4 sheets (-l: landscape) with 2 cm margins.
  * WPE WebKit (the pacwebkit build: webkit_web_view_print_to_pdf_file is its addition) in a headless view, in a program of its own so that
  * pacprint itself carries no web engine. JavaScript is off: a page to print is read, not run. Nor does it go out: a content filter blocks every load
- * but the page's own folder (no web, no other file), and the page cannot be left for another (a meta refresh, a link). Exit status 0 written, 1 failed, 2 wrong arguments. */
+ * but the page's own folder (no web, no other file), and the page cannot be left for another (a meta refresh, a link); its frames from that folder are kept. Exit status 0 written, 1 failed, 2 wrong arguments. */
 #include <stdlib.h>
 #include <string.h>
 #include <wpe/webkit.h>
@@ -38,11 +38,17 @@ static void load_failed(WebKitWebView *view, WebKitLoadEvent event, const char *
     g_main_loop_quit(loop);
 }
 
-/* The first load is the page; any other navigation (a meta refresh, a link, a new window) is refused. */
+/* The first load of the page itself is let through, and those of its frames (the content filter keeps them to the folder); any other navigation of
+ * the page (a meta refresh, a link) and any new window are refused. */
 static gboolean decide_policy(WebKitWebView *v, WebKitPolicyDecision *decision, WebKitPolicyDecisionType type, gpointer data) {
     (void)v; (void)data;
     if (type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION && type != WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION) return FALSE;
-    if (type == WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION && !started) {
+    WebKitFrameInfo *target = type == WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION
+        ? webkit_navigation_action_get_target_frame_info(
+              webkit_navigation_policy_decision_get_navigation_action(WEBKIT_NAVIGATION_POLICY_DECISION(decision))) : NULL;
+    if (target && !webkit_frame_info_is_main_frame(target)) {
+        webkit_policy_decision_use(decision);
+    } else if (type == WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION && !started) {
         started = TRUE;
         webkit_policy_decision_use(decision);
     } else {
