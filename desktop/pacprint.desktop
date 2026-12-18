@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Print
+Comment=Print files on a CUPS printer
+Exec=pacprint %F
+Icon=printer
+Terminal=false
+Categories=Utility;Office;
+Keywords=print;printer;cups;pdf;
+MimeType=application/pdf;text/plain;image/png;image/jpeg;image/webp;application/postscript;
